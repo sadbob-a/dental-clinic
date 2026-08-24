@@ -1,31 +1,27 @@
 import { create } from 'zustand'
-import { tokenService } from '@/services/token.service'
+import { persist } from 'zustand/middleware'
 
-export interface AuthUser {
-    email:    string
+interface AuthUser {
+    email: string
     fullName: string
-    role:     'ADMIN' | 'RECEPTIONIST' | 'DENTIST'
+    role: 'ADMIN' | 'RECEPTIONIST' | 'DENTIST'
 }
 
 interface AuthState {
-    user:          AuthUser | null
+    user: AuthUser | null
     isAuthenticated: boolean
-    setAuth:       (user: AuthUser, accessToken: string, refreshToken: string) => void
-    logout:        () => void
+    setUser: (user: AuthUser) => void
+    clearAuth: () => void
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-    user:            tokenService.getUser(),
-    isAuthenticated: tokenService.isAuthenticated(),
-
-    setAuth: (user, accessToken, refreshToken) => {
-        tokenService.setTokens(accessToken, refreshToken)
-        tokenService.setUser(user)
-        set({ user, isAuthenticated: true })
-    },
-
-    logout: () => {
-        tokenService.clear()
-        set({ user: null, isAuthenticated: false })
-    },
-}))
+export const useAuthStore = create<AuthState>()(
+    persist(
+        (set) => ({
+            user: null,
+            isAuthenticated: false,
+            setUser: (user) => set({ user, isAuthenticated: true }),
+            clearAuth: () => set({ user: null, isAuthenticated: false }),
+        }),
+        { name: 'df_auth' }
+    )
+)

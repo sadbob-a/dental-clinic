@@ -1,18 +1,13 @@
-import client from '@/api/client'
+import { apiClient } from '@/api/client'
 import type { LoginRequest, AuthResponse } from '../types'
 
 export const authApi = {
-    login: async (data: LoginRequest): Promise<AuthResponse> => {
-        const res = await client.post<AuthResponse>('/api/auth/login', data)
-        return res.data
-    },
+    login: (data: LoginRequest) =>
+        apiClient.post<AuthResponse>('/api/auth/login', data),
 
-    logout: async (refreshToken: string): Promise<void> => {
-        await client.post('/api/auth/logout', { refreshToken })
-    },
+    logout: (refreshToken: string) =>
+        apiClient.post('/api/auth/logout', { refreshToken }),
 
-    refresh: async (refreshToken: string): Promise<AuthResponse> => {
-        const res = await client.post<AuthResponse>('/api/auth/refresh', { refreshToken })
-        return res.data
-    },
+    refresh: (refreshToken: string) =>
+        apiClient.post<AuthResponse>('/api/auth/refresh', { refreshToken }),
 }

@@ -1,480 +1,997 @@
+/* frontend/src/features/auth/pages/LoginPage.tsx */
+
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate } from 'react-router-dom'
 import {
-    Eye, EyeOff, Mail, Lock, ArrowRight,
-    Calendar, Users, BarChart3, Shield,
+    Eye,
+    EyeOff,
+    Mail,
+    Lock,
+    ArrowRight,
 } from 'lucide-react'
 import { toast } from 'sonner'
+
 import { loginSchema, type LoginFormData } from '../validation/loginSchema'
 import { authApi } from '../api/authApi'
+import { tokenService } from '@/services/token.service'
 import { useAuthStore } from '@/store/authStore'
 
-/* ── Tooth SVG (proper shape) ─────────────────────────────── */
-function ToothSVG() {
-    return (
-        <svg viewBox="0 0 160 200" className="w-40 h-40 drop-shadow-2xl" fill="none">
-            <defs>
-                <linearGradient id="toothBody" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%"   stopColor="#ffffff" />
-                    <stop offset="100%" stopColor="#BFDBFE" />
-                </linearGradient>
-                <linearGradient id="toothShine" x1="0" y1="0" x2="0.5" y2="1">
-                    <stop offset="0%"   stopColor="#ffffff" stopOpacity="0.9" />
-                    <stop offset="100%" stopColor="#ffffff" stopOpacity="0"   />
-                </linearGradient>
-                <filter id="shadow">
-                    <feDropShadow dx="0" dy="8" stdDeviation="12"
-                                  floodColor="#2563EB" floodOpacity="0.25" />
-                </filter>
-            </defs>
+import DentalAnimation from '@/assets/images/dental-animation.svg'
+import DentalWaveBackground from '@/assets/images/dental_wave_background.svg'
 
-            {/* Main tooth body */}
-            <path
-                d="
-          M80 8
-          C55 8 30 22 24 45
-          C18 65 22 88 28 102
-          C34 116 36 130 38 150
-          C40 168 44 185 50 188
-          C56 191 60 178 62 162
-          C64 148 66 135 70 128
-          C74 122 80 120 80 120
-          C80 120 86 122 90 128
-          C94 135 96 148 98 162
-          C100 178 104 191 110 188
-          C116 185 120 168 122 150
-          C124 130 126 116 132 102
-          C138 88 142 65 136 45
-          C130 22 105 8 80 8 Z
-        "
-                fill="url(#toothBody)"
-                filter="url(#shadow)"
-            />
-
-            {/* Shine overlay */}
-            <path
-                d="
-          M80 8
-          C55 8 30 22 24 45
-          C22 55 22 65 25 75
-          C40 60 58 52 80 52
-          C102 52 120 60 135 75
-          C138 65 138 55 136 45
-          C130 22 105 8 80 8 Z
-        "
-                fill="url(#toothShine)"
-                opacity="0.6"
-            />
-
-            {/* Center groove */}
-            <path
-                d="M80 120 C80 105 80 90 80 78"
-                stroke="#93C5FD"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                opacity="0.5"
-            />
-
-            {/* Sparkle dots */}
-            <circle cx="48"  cy="40" r="3" fill="#BFDBFE" opacity="0.8" />
-            <circle cx="112" cy="38" r="2" fill="#93C5FD"  opacity="0.7" />
-            <circle cx="38"  cy="70" r="2" fill="#DBEAFE"  opacity="0.6" />
-        </svg>
-    )
-}
-
-/* ── Feature badge ────────────────────────────────────────── */
-function FeatureBadge({
-                          icon: Icon, label, color, delay, position,
-                      }: {
-    icon: React.ElementType
-    label: string
-    color: string
-    delay: string
-    position: string
-}) {
-    return (
-        <div
-            className={`absolute ${position} flex items-center gap-2.5 bg-white/90
-                  backdrop-blur-sm rounded-2xl px-4 py-2.5 shadow-lg
-                  border border-white/60`}
-            style={{
-                animation: `float 4s ease-in-out infinite`,
-                animationDelay: delay,
-            }}
-        >
-            <div className={`w-8 h-8 ${color} rounded-xl flex items-center justify-center`}>
-                <Icon className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-sm font-semibold text-gray-700 whitespace-nowrap">
-        {label}
-      </span>
-        </div>
-    )
-}
-
-/* ── Main Component ───────────────────────────────────────── */
 export default function LoginPage() {
-    const navigate    = useNavigate()
-    const { setAuth } = useAuthStore()
-    const [showPwd,   setShowPwd]   = useState(false)
-    const [loading,   setLoading]   = useState(false)
+    const navigate = useNavigate()
+    const setUser = useAuthStore((s) => s.setUser)
+
+    const [showPassword, setShowPassword] = useState(false)
+    const [isLoading, setIsLoading] = useState(false)
 
     const {
         register,
         handleSubmit,
         formState: { errors },
-    } = useForm<LoginFormData>({ resolver: zodResolver(loginSchema) })
+    } = useForm<LoginFormData>({
+        resolver: zodResolver(loginSchema),
+        defaultValues: {
+            rememberMe: false,
+        },
+    })
 
     const onSubmit = async (data: LoginFormData) => {
-        setLoading(true)
+        setIsLoading(true)
+
         try {
-            const res = await authApi.login(data)
-            setAuth(
-                { email: res.email, fullName: res.fullName, role: res.role },
-                res.accessToken,
-                res.refreshToken,
-            )
-            toast.success(`Welcome back, ${res.fullName.split(' ')[0]}!`)
+            const res = await authApi.login({
+                email: data.email,
+                password: data.password,
+            })
+
+            const {
+                accessToken,
+                refreshToken,
+                email,
+                fullName,
+                role,
+            } = res.data
+
+            tokenService.setTokens(accessToken, refreshToken)
+
+            setUser({
+                email,
+                fullName,
+                role,
+            })
+
+            toast.success(`Welcome back, ${fullName}!`)
             navigate('/')
-        } catch (err: unknown) {
-            const e = err as { response?: { status?: number } }
-            if (e?.response?.status === 429)
-                toast.error('Too many attempts. Please wait 1 minute.')
-            else if (e?.response?.status === 401)
-                toast.error('Incorrect email or password.')
-            else
-                toast.error('Something went wrong. Try again.')
+        } catch (err: any) {
+            const msg =
+                err?.response?.data?.error ||
+                'Invalid email or password'
+
+            toast.error(msg)
         } finally {
-            setLoading(false)
+            setIsLoading(false)
         }
     }
 
     return (
-        <>
-            {/* Float animation keyframes */}
-            <style>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0px);   }
-          50%       { transform: translateY(-10px); }
-        }
-        @keyframes spin-slow {
-          from { transform: rotate(0deg);   }
-          to   { transform: rotate(360deg); }
-        }
-        @keyframes spin-reverse {
-          from { transform: rotate(0deg);    }
-          to   { transform: rotate(-360deg); }
-        }
-        @keyframes pulse-glow {
-          0%, 100% { box-shadow: 0 0 20px rgba(37,99,235,0.3); }
-          50%       { box-shadow: 0 0 40px rgba(37,99,235,0.6); }
-        }
-      `}</style>
+        <main
+            className="
+                relative
+                h-dvh
+                w-full
+                overflow-hidden
+            "
+        >
+            {/* =========================================================
+                FULL-SCREEN DENTAL WAVE BACKGROUND
+            ========================================================= */}
+            <div
+                className="
+                    pointer-events-none
+                    absolute
+                    inset-0
+                    z-0
+                    overflow-hidden
+                "
+                aria-hidden="true"
+            >
+                <img
+                    src={DentalWaveBackground}
+                    alt=""
+                    className="
+                        absolute
+                        inset-0
+                        h-full
+                        w-full
+                        object-cover
+                        scale-x-[-1]
+                    "
+                />
+            </div>
 
-            <div className="min-h-screen flex bg-white">
-
-                {/* ══════════════ LEFT PANEL ══════════════ */}
-                <div
-                    className="hidden lg:flex lg:w-[52%] relative flex-col
-                     items-center justify-center overflow-hidden"
-                    style={{
-                        background:
-                            'linear-gradient(145deg, #EFF6FF 0%, #DBEAFE 40%, #EBF4FF 70%, #F0F9FF 100%)',
-                    }}
+            {/* =========================================================
+                MAIN CONTENT
+            ========================================================= */}
+            <div
+                className="
+                    relative
+                    z-10
+                    flex
+                    h-full
+                    w-full
+                    flex-col
+                    lg:flex-row
+                "
+            >
+                {/* =====================================================
+                    LEFT PANEL
+                ===================================================== */}
+                <section
+                    className="
+                        relative
+                        hidden
+                        h-full
+                        min-h-0
+                        flex-col
+                        overflow-hidden
+                        bg-transparent
+                        lg:flex
+                        lg:w-1/2
+                    "
+                    aria-label="DentaFlow introduction"
                 >
-                    {/* Background circles decoration */}
-                    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full
-                            border border-blue-100/60" />
-                        <div className="absolute -bottom-20 -right-20 w-80 h-80 rounded-full
-                            border border-blue-100/60" />
-                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2
-                            w-[500px] h-[500px] rounded-full border border-blue-100/40" />
+                    {/* SUBTLE BACKGROUND GLOW */}
+                    <div
+                        className="
+                            pointer-events-none
+                            absolute
+                            -top-40
+                            left-1/2
+                            h-[500px]
+                            w-[500px]
+                            -translate-x-1/2
+                            rounded-full
+                            bg-sky-50/30
+                            blur-3xl
+                            xl:h-[600px]
+                            xl:w-[600px]
+                        "
+                    />
+
+                    {/* DENTAL ILLUSTRATION */}
+                    <div
+                        className="
+                            relative
+                            z-10
+                            flex
+                            min-h-0
+                            flex-1
+                            items-center
+                            justify-center
+                            px-8
+                            pb-0
+                            pt-4
+                            xl:px-14
+                        "
+                    >
+                        <img
+                            src={DentalAnimation}
+                            alt="Dental care illustration"
+                            className="
+                                h-auto
+                                max-h-full
+                                w-full
+                                max-w-[440px]
+                                object-contain
+                                drop-shadow-sm
+                                transition-transform
+                                duration-500
+                                ease-out
+                                hover:scale-[1.01]
+                                xl:max-w-[530px]
+                                motion-reduce:transform-none
+                            "
+                        />
                     </div>
 
-                    {/* Feature badges */}
-                    <FeatureBadge icon={Calendar} label="Appointments" color="bg-blue-500"
-                                  delay="0s"    position="top-24 left-12" />
-                    <FeatureBadge icon={Users}    label="Patients"     color="bg-emerald-500"
-                                  delay="1.2s"  position="top-28 right-14" />
-                    <FeatureBadge icon={BarChart3} label="Reports"     color="bg-violet-500"
-                                  delay="0.6s"  position="bottom-40 right-12" />
-                    <FeatureBadge icon={Shield}   label="Secure"       color="bg-orange-500"
-                                  delay="1.8s"  position="bottom-32 left-10" />
-
-                    {/* Center illustration */}
-                    <div className="relative flex items-center justify-center w-80 h-80 mb-10">
-                        {/* Outer spinning ring */}
-                        <div
-                            className="absolute inset-0 rounded-full border-2 border-blue-200/50
-                         border-dashed"
-                            style={{ animation: 'spin-slow 25s linear infinite' }}
-                        />
-                        {/* Middle ring */}
-                        <div
-                            className="absolute inset-8 rounded-full border-2 border-blue-300/30"
-                            style={{ animation: 'spin-reverse 18s linear infinite' }}
-                        />
-                        {/* Glow circle behind tooth */}
-                        <div
-                            className="absolute inset-16 rounded-full bg-white/80 backdrop-blur-sm"
-                            style={{ animation: 'pulse-glow 3s ease-in-out infinite' }}
-                        />
-                        {/* Tooth */}
-                        <div className="relative z-10">
-                            <ToothSVG />
-                        </div>
-                        {/* Orbiting dots */}
-                        <div className="absolute inset-0 rounded-full"
-                             style={{ animation: 'spin-slow 8s linear infinite' }}>
-                            <div className="absolute top-2 left-1/2 -translate-x-1/2
-                              w-3 h-3 bg-blue-400 rounded-full shadow-md shadow-blue-300" />
-                        </div>
-                        <div className="absolute inset-0 rounded-full"
-                             style={{ animation: 'spin-reverse 11s linear infinite' }}>
-                            <div className="absolute bottom-3 left-1/2 -translate-x-1/2
-                              w-2 h-2 bg-blue-300 rounded-full" />
-                        </div>
-                        <div className="absolute inset-0 rounded-full"
-                             style={{ animation: 'spin-slow 14s linear infinite', animationDelay: '2s' }}>
-                            <div className="absolute top-1/2 right-0 -translate-y-1/2
-                              w-2.5 h-2.5 bg-indigo-400 rounded-full" />
-                        </div>
-                    </div>
-
-                    {/* Text */}
-                    <div className="text-center max-w-sm px-6 relative z-10">
-                        <h2 className="text-3xl font-bold text-gray-800 leading-snug mb-3">
-                            Smarter Dental Care,<br />Better Every Day
+                    {/* BOTTOM TITLE */}
+                    <div
+                        className="
+                            relative
+                            z-10
+                            shrink-0
+                            -mt-3
+                            flex
+                            flex-col
+                            items-center
+                            px-6
+                            pb-7
+                            text-center
+                            xl:px-8
+                            xl:pb-8
+                        "
+                    >
+                        <h2
+                            className="
+                                text-[26px]
+                                font-bold
+                                leading-[1.12]
+                                tracking-[-0.03em]
+                                text-slate-900
+                                xl:text-[32px]
+                            "
+                        >
+                            Smarter Dental Care,
                         </h2>
-                        <p className="text-gray-400 text-sm leading-relaxed">
-                            Manage appointments, patients, treatments,
-                            billing, and your entire clinic effortlessly.
-                        </p>
+
+                        <h2
+                            className="
+                                text-[26px]
+                                font-bold
+                                leading-[1.12]
+                                tracking-[-0.03em]
+                                text-sky-500
+                                xl:text-[32px]
+                            "
+                        >
+                            Better Every Day
+                        </h2>
+
+                        {/* SLIDER INDICATORS */}
+                        <div
+                            className="
+                                mt-4
+                                flex
+                                items-center
+                                gap-2
+                                xl:mt-5
+                            "
+                            aria-label="Slide 1 of 3"
+                        >
+                            <span
+                                className="
+                                    h-2.5
+                                    w-6
+                                    rounded-full
+                                    bg-sky-500
+                                    shadow-sm
+                                "
+                            />
+
+                            <span
+                                className="
+                                    h-2
+                                    w-2
+                                    rounded-full
+                                    bg-slate-300
+                                "
+                            />
+
+                            <span
+                                className="
+                                    h-2
+                                    w-2
+                                    rounded-full
+                                    bg-slate-300
+                                "
+                            />
+                        </div>
                     </div>
+                </section>
 
-                    {/* Dot indicators */}
-                    <div className="flex gap-2 mt-8 relative z-10">
-                        <div className="w-7 h-2 rounded-full bg-blue-500" />
-                        <div className="w-2 h-2 rounded-full bg-blue-300" />
-                        <div className="w-2 h-2 rounded-full bg-blue-200" />
-                    </div>
-                </div>
-
-                {/* ══════════════ RIGHT PANEL ══════════════ */}
-                <div className="w-full lg:w-[48%] flex items-center justify-center
-                        px-8 py-16 bg-white">
-                    <div className="w-full max-w-[400px]">
-
-                        {/* ── Logo ── */}
-                        <div className="flex flex-col items-center mb-10">
-                            {/* Icon */}
+                {/* =====================================================
+                    RIGHT PANEL
+                ===================================================== */}
+                <section
+                    className="
+                        relative
+                        flex
+                        h-full
+                        min-h-0
+                        w-full
+                        flex-col
+                        items-center
+                        justify-center
+                        overflow-hidden
+                        bg-transparent
+                        px-4
+                        py-4
+                        sm:px-6
+                        sm:py-6
+                        md:px-8
+                        lg:w-1/2
+                        lg:px-12
+                        lg:py-8
+                    "
+                    aria-label="Login"
+                >
+                    {/* =================================================
+                        LOGIN CONTENT
+                    ================================================= */}
+                    <div
+                        className="
+                            relative
+                            z-10
+                            flex
+                            w-full
+                            max-w-[420px]
+                            flex-col
+                            items-center
+                            animate-fade-in
+                            motion-reduce:animate-none
+                        "
+                    >
+                        {/* LOGIN ICON */}
+                        <div
+                            className="
+                                mb-5
+                                flex
+                                h-[56px]
+                                w-[56px]
+                                shrink-0
+                                items-center
+                                justify-center
+                                rounded-[18px]
+                                border
+                                border-sky-100/80
+                                bg-white/70
+                                shadow-sm
+                                backdrop-blur-md
+                                transition-all
+                                duration-300
+                                hover:-translate-y-0.5
+                                hover:shadow-md
+                                sm:mb-6
+                                sm:h-[62px]
+                                sm:w-[62px]
+                                sm:rounded-[20px]
+                                motion-reduce:transform-none
+                            "
+                        >
                             <div
-                                className="w-[68px] h-[68px] rounded-[20px] flex items-center
-                           justify-center mb-5 shadow-xl"
-                                style={{
-                                    background: 'linear-gradient(135deg, #1B3A6B 0%, #2563EB 100%)',
-                                }}
+                                className="
+                                    flex
+                                    h-[38px]
+                                    w-[38px]
+                                    items-center
+                                    justify-center
+                                    rounded-[12px]
+                                    bg-sky-50
+                                    sm:h-[42px]
+                                    sm:w-[42px]
+                                    sm:rounded-[14px]
+                                "
                             >
-                                <svg viewBox="0 0 44 50" className="w-7 h-7" fill="none">
-                                    <path
-                                        d="M22 2 C12 2 4 8 2 17 C0 25 2 33 5 39
-                       C8 45 9 50 11 54 C13 57 15 55 16 51
-                       C17 47 18 43 20 40 C21 38 22 37 22 37
-                       C22 37 23 38 24 40 C26 43 27 47 28 51
-                       C29 55 31 57 33 54 C35 50 36 45 39 39
-                       C42 33 44 25 42 17 C40 8 32 2 22 2 Z"
-                                        fill="white"
-                                        opacity="0.95"
-                                    />
-                                    <path
-                                        d="M14 20 C16 24 22 26 22 26 C22 26 28 24 30 20"
-                                        stroke="#93C5FD"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        fill="none"
-                                    />
-                                </svg>
+                                <Lock
+                                    className="
+                                        h-5
+                                        w-5
+                                        text-sky-500
+                                        sm:h-[22px]
+                                        sm:w-[22px]
+                                    "
+                                    strokeWidth={2}
+                                    aria-hidden="true"
+                                />
                             </div>
+                        </div>
 
-                            {/* Brand name */}
-                            <h1 className="text-[32px] font-extrabold tracking-tight leading-none mb-1">
-                                <span style={{ color: '#1B3A6B' }}>Denta</span>
-                                <span style={{ color: '#2563EB' }}>Flow</span>
+                        {/* =================================================
+                            HEADING
+                        ================================================= */}
+                        <div className="w-full text-center">
+                            <h1
+                                className="
+                                    text-[28px]
+                                    font-bold
+                                    leading-tight
+                                    tracking-[-0.03em]
+                                    text-slate-900
+                                    sm:text-[32px]
+                                    md:text-[34px]
+                                "
+                            >
+                                Welcome back
                             </h1>
-                            <p className="text-[13px] text-gray-400 tracking-wide">
-                                Modern Dental Practice Management
-                            </p>
 
-                            {/* Divider */}
-                            <div className="w-full h-px mt-8"
-                                 style={{ background: 'linear-gradient(to right, transparent, #E2E8F0, transparent)' }} />
+                            <p
+                                className="
+                                    mx-auto
+                                    mt-2
+                                    max-w-[340px]
+                                    px-2
+                                    text-[13px]
+                                    leading-6
+                                    text-slate-500
+                                    sm:px-0
+                                    sm:text-[14px]
+                                "
+                            >
+                                Sign in to continue to your DentaFlow dashboard.
+                            </p>
                         </div>
 
-                        {/* ── Heading ── */}
-                        <div className="mb-8">
-                            <h2 className="text-[28px] font-bold text-gray-900 leading-tight">
-                                Welcome Back!
-                            </h2>
-                            <p className="text-gray-400 text-sm mt-1.5">
-                                Sign in to continue to your dashboard.
-                            </p>
-                        </div>
+                        {/* =================================================
+                            FORM
+                        ================================================= */}
+                        <form
+                            onSubmit={handleSubmit(onSubmit)}
+                            className="
+                                mt-6
+                                w-full
+                                sm:mt-7
+                            "
+                            noValidate
+                            aria-label="Sign in form"
+                        >
+                            {/* FORM FIELDS */}
+                            <div className="space-y-3.5 sm:space-y-4">
 
-                        {/* ── Form ── */}
-                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-
-                            {/* Email field */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Email Address
-                                </label>
-                                <div className="relative group">
-                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none
-                                  transition-colors duration-200"
-                                         style={{ color: errors.email ? '#EF4444' : '#94A3B8' }}>
-                                        <Mail className="w-[18px] h-[18px]" />
-                                    </div>
-                                    <input
-                                        type="email"
-                                        placeholder="Enter your email"
-                                        autoComplete="email"
-                                        className={`
-                      w-full h-[52px] pl-11 pr-4 rounded-xl text-sm text-gray-900
-                      border-2 bg-gray-50/50 outline-none transition-all duration-200
-                      placeholder:text-gray-300
-                      focus:bg-white focus:border-blue-500 focus:shadow-[0_0_0_4px_rgba(37,99,235,0.08)]
-                      ${errors.email
-                                            ? 'border-red-400 bg-red-50/30'
-                                            : 'border-gray-200 hover:border-gray-300'}
-                    `}
-                                        {...register('email')}
-                                    />
-                                </div>
-                                {errors.email && (
-                                    <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1">
-                                        <span>⚠</span> {errors.email.message}
-                                    </p>
-                                )}
-                            </div>
-
-                            {/* Password field */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Password
-                                </label>
-                                <div className="relative group">
-                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
-                                         style={{ color: errors.password ? '#EF4444' : '#94A3B8' }}>
-                                        <Lock className="w-[18px] h-[18px]" />
-                                    </div>
-                                    <input
-                                        type={showPwd ? 'text' : 'password'}
-                                        placeholder="Enter your password"
-                                        autoComplete="current-password"
-                                        className={`
-                      w-full h-[52px] pl-11 pr-12 rounded-xl text-sm text-gray-900
-                      border-2 bg-gray-50/50 outline-none transition-all duration-200
-                      placeholder:text-gray-300
-                      focus:bg-white focus:border-blue-500 focus:shadow-[0_0_0_4px_rgba(37,99,235,0.08)]
-                      ${errors.password
-                                            ? 'border-red-400 bg-red-50/30'
-                                            : 'border-gray-200 hover:border-gray-300'}
-                    `}
-                                        {...register('password')}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPwd(!showPwd)}
-                                        className="absolute right-4 top-1/2 -translate-y-1/2
-                               text-gray-400 hover:text-gray-600 transition-colors"
+                                {/* =========================================
+                                    EMAIL
+                                ========================================= */}
+                                <div>
+                                    <label
+                                        htmlFor="email"
+                                        className="
+                                            mb-2
+                                            block
+                                            text-[13px]
+                                            font-medium
+                                            text-slate-600
+                                        "
                                     >
-                                        {showPwd
-                                            ? <EyeOff className="w-[18px] h-[18px]" />
-                                            : <Eye    className="w-[18px] h-[18px]" />}
-                                    </button>
-                                </div>
-                                {errors.password && (
-                                    <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1">
-                                        <span>⚠</span> {errors.password.message}
-                                    </p>
-                                )}
-                            </div>
+                                        Email address
+                                    </label>
 
-                            {/* Remember me + Forgot */}
-                            <div className="flex items-center justify-between pt-1">
-                                <label className="flex items-center gap-2.5 cursor-pointer group">
                                     <div className="relative">
                                         <input
-                                            type="checkbox"
-                                            className="sr-only peer"
+                                            {...register('email')}
+                                            id="email"
+                                            type="email"
+                                            placeholder="Enter your email"
+                                            autoComplete="email"
+                                            disabled={isLoading}
+                                            aria-invalid={!!errors.email}
+                                            aria-describedby={
+                                                errors.email
+                                                    ? 'email-error'
+                                                    : undefined
+                                            }
+                                            className={`
+                                                peer
+                                                h-[50px]
+                                                w-full
+                                                rounded-xl
+                                                border
+                                                bg-white/90
+                                                pl-11
+                                                pr-4
+                                                text-[14px]
+                                                text-slate-700
+                                                shadow-sm
+                                                outline-none
+                                                transition-all
+                                                duration-200
+                                                placeholder:text-slate-400
+                                                hover:border-slate-300
+                                                hover:shadow
+                                                focus:bg-white
+                                                disabled:cursor-not-allowed
+                                                disabled:opacity-70
+                                                ${
+                                                errors.email
+                                                    ? `
+                                                            border-red-400
+                                                            hover:border-red-400
+                                                            focus:border-red-500
+                                                            focus:ring-4
+                                                            focus:ring-red-500/10
+                                                        `
+                                                    : `
+                                                            border-slate-200
+                                                            focus:border-sky-500
+                                                            focus:ring-4
+                                                            focus:ring-sky-500/10
+                                                        `
+                                            }
+                                            `}
                                         />
-                                        <div className="w-4 h-4 rounded border-2 border-gray-300
-                                    peer-checked:bg-blue-600 peer-checked:border-blue-600
-                                    group-hover:border-blue-400 transition-colors
-                                    flex items-center justify-center">
-                                        </div>
+
+                                        <Mail
+                                            className={`
+                                                pointer-events-none
+                                                absolute
+                                                left-3.5
+                                                top-1/2
+                                                z-10
+                                                h-[18px]
+                                                w-[18px]
+                                                -translate-y-1/2
+                                                transition-all
+                                                duration-200
+                                                ${
+                                                errors.email
+                                                    ? 'text-red-400'
+                                                    : `
+                                                            text-slate-400
+                                                            peer-focus:scale-105
+                                                            peer-focus:text-sky-500
+                                                        `
+                                            }
+                                            `}
+                                            strokeWidth={1.8}
+                                            aria-hidden="true"
+                                        />
                                     </div>
-                                    <span className="text-sm text-gray-500 select-none">Remember me</span>
-                                </label>
-                                <button
-                                    type="button"
-                                    className="text-sm font-semibold text-blue-600
-                             hover:text-blue-700 transition-colors"
-                                >
-                                    Forgot Password?
-                                </button>
+
+                                    {/* RESERVED ERROR SPACE */}
+                                    <div
+                                        className="
+                                            mt-1.5
+                                            min-h-[18px]
+                                        "
+                                    >
+                                        {errors.email && (
+                                            <p
+                                                id="email-error"
+                                                role="alert"
+                                                className="
+                                                    text-[12px]
+                                                    font-medium
+                                                    leading-[18px]
+                                                    text-red-500
+                                                "
+                                            >
+                                                {errors.email.message}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* =========================================
+                                    PASSWORD
+                                ========================================= */}
+                                <div>
+                                    <div
+                                        className="
+                                            mb-2
+                                            flex
+                                            items-center
+                                            justify-between
+                                            gap-3
+                                        "
+                                    >
+                                        <label
+                                            htmlFor="password"
+                                            className="
+                                                shrink-0
+                                                text-[13px]
+                                                font-medium
+                                                text-slate-600
+                                            "
+                                        >
+                                            Password
+                                        </label>
+
+                                        <button
+                                            type="button"
+                                            disabled={isLoading}
+                                            className="
+                                                shrink-0
+                                                rounded-sm
+                                                text-[12px]
+                                                font-medium
+                                                text-sky-600
+                                                transition-colors
+                                                duration-200
+                                                hover:text-sky-700
+                                                hover:underline
+                                                focus-visible:outline-none
+                                                focus-visible:ring-2
+                                                focus-visible:ring-sky-500
+                                                focus-visible:ring-offset-2
+                                                disabled:cursor-not-allowed
+                                                disabled:opacity-60
+                                                sm:text-[13px]
+                                            "
+                                        >
+                                            Forgot password?
+                                        </button>
+                                    </div>
+
+                                    <div className="relative">
+                                        <input
+                                            {...register('password')}
+                                            id="password"
+                                            type={
+                                                showPassword
+                                                    ? 'text'
+                                                    : 'password'
+                                            }
+                                            placeholder="Enter your password"
+                                            autoComplete="current-password"
+                                            disabled={isLoading}
+                                            aria-invalid={!!errors.password}
+                                            aria-describedby={
+                                                errors.password
+                                                    ? 'password-error'
+                                                    : undefined
+                                            }
+                                            className={`
+                                                peer
+                                                h-[50px]
+                                                w-full
+                                                rounded-xl
+                                                border
+                                                bg-white/90
+                                                pl-11
+                                                pr-12
+                                                text-[14px]
+                                                text-slate-700
+                                                shadow-sm
+                                                outline-none
+                                                transition-all
+                                                duration-200
+                                                placeholder:text-slate-400
+                                                hover:border-slate-300
+                                                hover:shadow
+                                                focus:bg-white
+                                                disabled:cursor-not-allowed
+                                                disabled:opacity-70
+                                                ${
+                                                errors.password
+                                                    ? `
+                                                            border-red-400
+                                                            hover:border-red-400
+                                                            focus:border-red-500
+                                                            focus:ring-4
+                                                            focus:ring-red-500/10
+                                                        `
+                                                    : `
+                                                            border-slate-200
+                                                            focus:border-sky-500
+                                                            focus:ring-4
+                                                            focus:ring-sky-500/10
+                                                        `
+                                            }
+                                            `}
+                                        />
+
+                                        <Lock
+                                            className={`
+                                                pointer-events-none
+                                                absolute
+                                                left-3.5
+                                                top-1/2
+                                                z-10
+                                                h-[18px]
+                                                w-[18px]
+                                                -translate-y-1/2
+                                                transition-all
+                                                duration-200
+                                                ${
+                                                errors.password
+                                                    ? 'text-red-400'
+                                                    : `
+                                                            text-slate-400
+                                                            peer-focus:scale-105
+                                                            peer-focus:text-sky-500
+                                                        `
+                                            }
+                                            `}
+                                            strokeWidth={1.8}
+                                            aria-hidden="true"
+                                        />
+
+                                        <button
+                                            type="button"
+                                            disabled={isLoading}
+                                            onClick={() =>
+                                                setShowPassword(
+                                                    (prev) => !prev
+                                                )
+                                            }
+                                            aria-label={
+                                                showPassword
+                                                    ? 'Hide password'
+                                                    : 'Show password'
+                                            }
+                                            aria-pressed={showPassword}
+                                            className="
+                                                absolute
+                                                right-3
+                                                top-1/2
+                                                z-10
+                                                flex
+                                                h-9
+                                                w-9
+                                                -translate-y-1/2
+                                                items-center
+                                                justify-center
+                                                rounded-lg
+                                                text-slate-400
+                                                transition-all
+                                                duration-200
+                                                hover:bg-slate-100
+                                                hover:text-slate-600
+                                                active:scale-95
+                                                focus-visible:outline-none
+                                                focus-visible:ring-2
+                                                focus-visible:ring-sky-500
+                                                focus-visible:ring-offset-1
+                                                disabled:cursor-not-allowed
+                                                disabled:opacity-50
+                                            "
+                                        >
+                                            {showPassword ? (
+                                                <EyeOff
+                                                    className="
+                                                        h-[18px]
+                                                        w-[18px]
+                                                    "
+                                                    strokeWidth={1.8}
+                                                    aria-hidden="true"
+                                                />
+                                            ) : (
+                                                <Eye
+                                                    className="
+                                                        h-[18px]
+                                                        w-[18px]
+                                                    "
+                                                    strokeWidth={1.8}
+                                                    aria-hidden="true"
+                                                />
+                                            )}
+                                        </button>
+                                    </div>
+
+                                    {/* RESERVED ERROR SPACE */}
+                                    <div
+                                        className="
+                                            mt-1.5
+                                            min-h-[18px]
+                                        "
+                                    >
+                                        {errors.password && (
+                                            <p
+                                                id="password-error"
+                                                role="alert"
+                                                className="
+                                                    text-[12px]
+                                                    font-medium
+                                                    leading-[18px]
+                                                    text-red-500
+                                                "
+                                            >
+                                                {errors.password.message}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
 
-                            {/* Sign In button */}
+                            {/* =============================================
+                                REMEMBER ME
+                            ============================================= */}
+                            <div
+                                className="
+                                    mt-4
+                                    flex
+                                    items-center
+                                    gap-2.5
+                                "
+                            >
+                                <input
+                                    {...register('rememberMe')}
+                                    id="rememberMe"
+                                    type="checkbox"
+                                    disabled={isLoading}
+                                    className="
+                                        h-[17px]
+                                        w-[17px]
+                                        shrink-0
+                                        cursor-pointer
+                                        rounded-[5px]
+                                        border-slate-300
+                                        text-sky-500
+                                        transition-all
+                                        duration-200
+                                        focus:ring-2
+                                        focus:ring-sky-500/20
+                                        focus:ring-offset-1
+                                        disabled:cursor-not-allowed
+                                        disabled:opacity-60
+                                    "
+                                />
+
+                                <label
+                                    htmlFor="rememberMe"
+                                    className="
+                                        cursor-pointer
+                                        select-none
+                                        text-[12px]
+                                        text-slate-500
+                                        transition-colors
+                                        duration-200
+                                        hover:text-slate-700
+                                        sm:text-[13px]
+                                    "
+                                >
+                                    Remember me on this device
+                                </label>
+                            </div>
+
+                            {/* =============================================
+                                SIGN IN BUTTON
+                            ============================================= */}
                             <button
                                 type="submit"
-                                disabled={loading}
-                                className="relative w-full h-[52px] rounded-xl text-white font-semibold
-                           text-[15px] flex items-center justify-center gap-2.5
-                           transition-all duration-200 mt-2 overflow-hidden
-                           disabled:opacity-70 disabled:cursor-not-allowed
-                           hover:shadow-[0_8px_30px_rgba(37,99,235,0.4)]
-                           hover:-translate-y-0.5 active:translate-y-0"
-                                style={{
-                                    background: loading
-                                        ? '#93C5FD'
-                                        : 'linear-gradient(135deg, #1B3A6B 0%, #2563EB 100%)',
-                                }}
+                                disabled={isLoading}
+                                aria-disabled={isLoading}
+                                aria-busy={isLoading}
+                                className="
+                                    group
+                                    mt-6
+                                    flex
+                                    h-[52px]
+                                    w-full
+                                    items-center
+                                    justify-center
+                                    gap-2
+                                    rounded-xl
+                                    bg-gradient-to-r
+                                    from-sky-500
+                                    to-sky-600
+                                    text-[14px]
+                                    font-semibold
+                                    text-white
+                                    shadow-md
+                                    shadow-sky-500/20
+                                    transition-all
+                                    duration-200
+                                    hover:-translate-y-0.5
+                                    hover:from-sky-600
+                                    hover:to-sky-700
+                                    hover:shadow-lg
+                                    hover:shadow-sky-500/25
+                                    active:translate-y-0
+                                    active:scale-[0.99]
+                                    focus-visible:outline-none
+                                    focus-visible:ring-2
+                                    focus-visible:ring-sky-500
+                                    focus-visible:ring-offset-2
+                                    disabled:cursor-not-allowed
+                                    disabled:transform-none
+                                    disabled:opacity-70
+                                    disabled:hover:shadow-md
+                                    sm:mt-7
+                                    sm:h-[54px]
+                                    motion-reduce:transform-none
+                                "
                             >
-                                {loading ? (
+                                {isLoading ? (
                                     <>
-                                        <div className="w-5 h-5 border-2 border-white/40 border-t-white
-                                    rounded-full animate-spin" />
+                                        <span
+                                            className="
+                                                h-5
+                                                w-5
+                                                animate-spin
+                                                rounded-full
+                                                border-2
+                                                border-white/30
+                                                border-t-white
+                                                motion-reduce:animate-none
+                                            "
+                                            aria-hidden="true"
+                                        />
+
                                         <span>Signing in...</span>
                                     </>
                                 ) : (
                                     <>
-                                        <span>Sign In</span>
-                                        <ArrowRight className="w-5 h-5" />
+                                        <span>Sign in</span>
+
+                                        <span
+                                            className="
+                                                ml-1
+                                                flex
+                                                h-8
+                                                w-8
+                                                items-center
+                                                justify-center
+                                                rounded-full
+                                                bg-white/15
+                                                transition-all
+                                                duration-200
+                                                group-hover:translate-x-0.5
+                                                group-hover:bg-white/20
+                                                motion-reduce:transform-none
+                                            "
+                                        >
+                                            <ArrowRight
+                                                className="
+                                                    h-[17px]
+                                                    w-[17px]
+                                                "
+                                                strokeWidth={2}
+                                                aria-hidden="true"
+                                            />
+                                        </span>
                                     </>
                                 )}
                             </button>
 
+                            {/* SCREEN READER LOGIN STATUS */}
+                            <div
+                                className="sr-only"
+                                aria-live="polite"
+                                aria-atomic="true"
+                            >
+                                {isLoading
+                                    ? 'Signing in, please wait.'
+                                    : ''}
+                            </div>
                         </form>
 
-                        {/* Help text */}
-                        <div className="mt-8 pt-6 border-t border-gray-100 text-center">
-                            <p className="text-[13px] text-gray-400 leading-relaxed">
-                                Need help?{' '}
-                                <span className="text-gray-500 font-medium">
-                  Contact your system administrator for access.
-                </span>
+                        {/* =================================================
+                            HELP FOOTER
+                        ================================================= */}
+                        <div
+                            className="
+                                mt-6
+                                w-full
+                                border-t
+                                border-slate-200/70
+                                pt-4
+                                text-center
+                                sm:mt-7
+                                sm:pt-5
+                            "
+                        >
+                            <p
+                                className="
+                                    text-[12px]
+                                    text-slate-400
+                                "
+                            >
+                                Need help signing in?
+                            </p>
+
+                            <p
+                                className="
+                                    mt-1.5
+                                    text-[12px]
+                                    font-medium
+                                    text-slate-500
+                                    sm:text-[13px]
+                                "
+                            >
+                                Contact your clinic administrator.
                             </p>
                         </div>
 
+                        {/* COPYRIGHT */}
+                        <p
+                            className="
+                                mt-4
+                                pb-1
+                                text-[11px]
+                                tracking-[0.01em]
+                                text-slate-300
+                                sm:mt-5
+                                sm:text-[12px]
+                            "
+                        >
+                            © 2026 DentaFlow
+                        </p>
                     </div>
-                </div>
-
+                </section>
             </div>
-        </>
+        </main>
     )
 }

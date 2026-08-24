@@ -1,14 +1,14 @@
 export interface LoginRequest {
-    email:    string
+    email: string
     password: string
 }
 
 export interface AuthResponse {
-    accessToken:  string
+    accessToken: string
     refreshToken: string
-    tokenType:    string
-    expiresIn:    number
-    email:        string
-    fullName:     string
-    role:         'ADMIN' | 'RECEPTIONIST' | 'DENTIST'
+    tokenType: string
+    expiresIn: number
+    email: string
+    fullName: string
+    role: 'ADMIN' | 'RECEPTIONIST' | 'DENTIST'
 }
