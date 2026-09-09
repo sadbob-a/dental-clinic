@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink } from 'react-router-dom';
 import {
     ChevronLeft,
@@ -118,6 +119,12 @@ function SidebarNavItem({
                         }: SidebarNavItemProps) {
     const [showTooltip, setShowTooltip] = useState(false);
 
+    const [tooltipPosition, setTooltipPosition] =
+        useState({
+            left: 0,
+            top: 0,
+        });
+
     // =====================================================
     // DISABLED ITEM
     // =====================================================
@@ -183,10 +190,20 @@ function SidebarNavItem({
     return (
         <div
             className="relative"
-            onMouseEnter={() => {
-                if (collapsed) {
-                    setShowTooltip(true);
+            onMouseEnter={(event) => {
+                if (!collapsed) {
+                    return;
                 }
+
+                const rect =
+                    event.currentTarget.getBoundingClientRect();
+
+                setTooltipPosition({
+                    left: rect.right + 12,
+                    top: rect.top + rect.height / 2,
+                });
+
+                setShowTooltip(true);
             }}
             onMouseLeave={() => {
                 setShowTooltip(false);
@@ -195,7 +212,6 @@ function SidebarNavItem({
             <NavLink
                 to={item.href}
                 onClick={onNavigate}
-                title={collapsed ? item.label : undefined}
                 end={item.exact}
                 className={({ isActive }) =>
                     cn(
@@ -370,50 +386,55 @@ function SidebarNavItem({
                 COLLAPSED TOOLTIP
             ========================================================= */}
 
-            {collapsed && showTooltip && (
-                <div
-                    role="tooltip"
-                    className="
-                        pointer-events-none
-                        absolute
-                        left-full
-                        top-1/2
-                        z-[200]
-                        ml-3
-                        -translate-y-1/2
-                        whitespace-nowrap
-                        rounded-lg
-                        border
-                        border-slate-700/20
-                        bg-slate-900
-                        px-2.5
-                        py-1.5
-                        text-[12px]
-                        font-medium
-                        text-white
-                        shadow-xl
-                        shadow-slate-900/10
-                    "
-                >
-                    {item.label}
-
-                    <span
+            {collapsed &&
+                showTooltip &&
+                createPortal(
+                    <div
+                        role="tooltip"
                         className="
-                            absolute
-                            -left-1.5
-                            top-1/2
-                            h-0
-                            w-0
-                            -translate-y-1/2
-                            border-y-4
-                            border-r-4
-                            border-y-transparent
-                            border-r-slate-900
-                        "
-                        aria-hidden="true"
-                    />
-                </div>
-            )}
+                pointer-events-none
+                fixed
+                z-[9999]
+                -translate-y-1/2
+                whitespace-nowrap
+                rounded-lg
+                border
+                border-sky-100
+                bg-white
+                px-3
+                py-1.5
+                text-[12px]
+                font-medium
+                text-slate-700
+                shadow-lg
+                shadow-slate-900/10
+                animate-fade-in
+            "
+                        style={{
+                            left: `${tooltipPosition.left}px`,
+                            top: `${tooltipPosition.top}px`,
+                        }}
+                    >
+                        {item.label}
+
+                        <span
+                            className="
+                    absolute
+                    -left-1.5
+                    top-1/2
+                    h-0
+                    w-0
+                    -translate-y-1/2
+                    border-y-4
+                    border-r-4
+                    border-y-transparent
+                    border-r-white
+                "
+                            aria-hidden="true"
+                        />
+                    </div>,
+                    document.body
+                )}
         </div>
     );
 }

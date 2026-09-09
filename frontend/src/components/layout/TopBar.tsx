@@ -4,20 +4,18 @@ import {
     useRef,
     useState,
     type ElementType,
+    type FormEvent,
 } from 'react';
 
 import {
     Search,
     Bell,
-    ChevronDown,
-    User,
-    Settings,
-    LogOut,
     Menu,
     Command,
     CalendarDays,
     CircleCheck,
     Info,
+    Settings,
     X,
 } from 'lucide-react';
 
@@ -28,11 +26,8 @@ import {
 
 import { toast } from 'sonner';
 
-import { useAuthStore } from '@/store/authStore';
-import { tokenService } from '@/services/token.service';
-import { authApi } from '@/features/auth/api/authApi';
-import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants/routes';
+import Profile from '@/components/layout/Profile';
 
 // =========================================================
 // PROPS
@@ -59,32 +54,6 @@ const pageTitleMap: Record<string, string> = {
 };
 
 // =========================================================
-// HELPERS
-// =========================================================
-
-function getInitials(fullName?: string | null) {
-    return (
-        fullName
-            ?.split(' ')
-            .filter(Boolean)
-            .map((name) => name[0])
-            .slice(0, 2)
-            .join('')
-            .toUpperCase() || 'U'
-    );
-}
-
-function getRoleLabel(role?: string | null) {
-    return (
-        {
-            ADMIN: 'Administrator',
-            RECEPTIONIST: 'Receptionist',
-            DENTIST: 'Dentist',
-        }[role ?? ''] ?? 'User'
-    );
-}
-
-// =========================================================
 // TOP BAR
 // =========================================================
 
@@ -94,14 +63,9 @@ export default function TopBar({
     const navigate = useNavigate();
     const location = useLocation();
 
-    const { user, clearAuth } = useAuthStore();
-
     // =====================================================
     // STATE
     // =====================================================
-
-    const [dropdownOpen, setDropdownOpen] =
-        useState(false);
 
     const [notificationsOpen, setNotificationsOpen] =
         useState(false);
@@ -112,15 +76,9 @@ export default function TopBar({
     const [searchQuery, setSearchQuery] =
         useState('');
 
-    const [isLoggingOut, setIsLoggingOut] =
-        useState(false);
-
     // =====================================================
     // REFS
     // =====================================================
-
-    const dropdownRef =
-        useRef<HTMLDivElement>(null);
 
     const notificationsRef =
         useRef<HTMLDivElement>(null);
@@ -132,18 +90,6 @@ export default function TopBar({
         useRef<HTMLDivElement>(null);
 
     // =====================================================
-    // USER DATA
-    // =====================================================
-
-    const initials = getInitials(
-        user?.fullName
-    );
-
-    const roleLabel = getRoleLabel(
-        user?.role
-    );
-
-    // =====================================================
     // CURRENT PAGE
     // =====================================================
 
@@ -152,7 +98,8 @@ export default function TopBar({
         'DentaFlow';
 
     // =========================================================
-    // CLOSE POPOVERS WHEN CLICKING OUTSIDE
+    // CLOSE NOTIFICATION POPOVER
+    // WHEN CLICKING OUTSIDE
     // =========================================================
 
     useEffect(() => {
@@ -161,15 +108,10 @@ export default function TopBar({
                 event.target as Node;
 
             if (
-                dropdownRef.current &&
-                !dropdownRef.current.contains(target)
-            ) {
-                setDropdownOpen(false);
-            }
-
-            if (
                 notificationsRef.current &&
-                !notificationsRef.current.contains(target)
+                !notificationsRef.current.contains(
+                    target
+                )
             ) {
                 setNotificationsOpen(false);
             }
@@ -190,6 +132,7 @@ export default function TopBar({
 
     // =========================================================
     // KEYBOARD SHORTCUTS
+    //
     // CMD / CTRL + K
     // ESCAPE
     // =========================================================
@@ -207,6 +150,7 @@ export default function TopBar({
                 event.preventDefault();
 
                 setSearchOpen(true);
+                setNotificationsOpen(false);
 
                 window.setTimeout(() => {
                     searchInputRef.current?.focus();
@@ -215,7 +159,6 @@ export default function TopBar({
 
             if (event.key === 'Escape') {
                 setSearchOpen(false);
-                setDropdownOpen(false);
                 setNotificationsOpen(false);
             }
         }
@@ -261,9 +204,12 @@ export default function TopBar({
             focusableElements?.[0];
 
         const lastElement =
-            focusableElements?.[
-            focusableElements.length - 1
-                ];
+            focusableElements &&
+            focusableElements.length > 0
+                ? focusableElements[
+                focusableElements.length - 1
+                    ]
+                : undefined;
 
         const handleKeyDown = (
             event: KeyboardEvent
@@ -323,7 +269,6 @@ export default function TopBar({
     // =========================================================
 
     const openSearch = useCallback(() => {
-        setDropdownOpen(false);
         setNotificationsOpen(false);
         setSearchOpen(true);
 
@@ -371,7 +316,7 @@ export default function TopBar({
     // =========================================================
 
     const handleSearchSubmit = (
-        event: React.FormEvent<HTMLFormElement>
+        event: FormEvent<HTMLFormElement>
     ) => {
         event.preventDefault();
 
@@ -388,45 +333,6 @@ export default function TopBar({
         setSearchQuery(value);
 
         handleSearch(value);
-    };
-
-    // =========================================================
-    // LOGOUT
-    // =========================================================
-
-    const handleLogout = async () => {
-        setIsLoggingOut(true);
-        setDropdownOpen(false);
-
-        try {
-            const refreshToken =
-                tokenService.getRefreshToken();
-
-            if (refreshToken) {
-                await authApi.logout(
-                    refreshToken
-                );
-            }
-        } catch {
-            // Continue logout even if
-            // server-side logout fails.
-        } finally {
-            tokenService.clearTokens();
-            clearAuth();
-
-            toast.success(
-                'Logged out successfully'
-            );
-
-            setIsLoggingOut(false);
-
-            navigate(
-                ROUTES.LOGIN,
-                {
-                    replace: true,
-                }
-            );
-        }
     };
 
     // =========================================================
@@ -470,9 +376,9 @@ export default function TopBar({
                         gap-2
                     "
                 >
-                    {/* ---------------------------------------------
+                    {/* =================================================
                         MOBILE MENU
-                    --------------------------------------------- */}
+                    ================================================= */}
 
                     <button
                         type="button"
@@ -508,12 +414,9 @@ export default function TopBar({
                         />
                     </button>
 
-                    {/* ---------------------------------------------
+                    {/* =================================================
                         PAGE TITLE
-
-                        Secondary "Manage your practice"
-                        text removed intentionally.
-                    --------------------------------------------- */}
+                    ================================================= */}
 
                     <div
                         className="
@@ -710,8 +613,6 @@ export default function TopBar({
                                 setNotificationsOpen(
                                     (prev) => !prev
                                 );
-
-                                setDropdownOpen(false);
                             }}
                             aria-label="Notifications"
                             aria-haspopup="dialog"
@@ -941,357 +842,10 @@ export default function TopBar({
                     />
 
                     {/* =================================================
-                        USER MENU
+                        USER PROFILE
                     ================================================= */}
 
-                    <div
-                        ref={dropdownRef}
-                        className="relative"
-                    >
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setDropdownOpen(
-                                    (prev) => !prev
-                                );
-
-                                setNotificationsOpen(
-                                    false
-                                );
-                            }}
-                            aria-label="Open user menu"
-                            aria-haspopup="menu"
-                            aria-expanded={
-                                dropdownOpen
-                            }
-                            className="
-                                flex
-                                items-center
-                                gap-2
-                                rounded-xl
-                                p-1
-                                transition-all
-                                duration-150
-                                hover:bg-slate-50
-                                focus-visible:outline-none
-                                focus-visible:ring-2
-                                focus-visible:ring-sky-500/40
-                                focus-visible:ring-offset-1
-                                active:scale-[0.98]
-                                sm:px-1.5
-                                sm:py-1
-                            "
-                        >
-                            {/* Avatar */}
-
-                            <div
-                                className="
-                                    flex
-                                    h-9
-                                    w-9
-                                    shrink-0
-                                    items-center
-                                    justify-center
-                                    rounded-xl
-                                    bg-gradient-to-br
-                                    from-sky-400
-                                    to-sky-600
-                                    text-[10px]
-                                    font-bold
-                                    text-white
-                                    shadow-sm
-                                    shadow-sky-500/15
-                                "
-                            >
-                                {initials}
-                            </div>
-
-                            {/* User information */}
-
-                            <div
-                                className="
-                                    hidden
-                                    min-w-0
-                                    text-left
-                                    md:block
-                                "
-                            >
-                                <p
-                                    className="
-                                        max-w-[140px]
-                                        truncate
-                                        text-[12px]
-                                        font-semibold
-                                        leading-tight
-                                        text-slate-800
-                                    "
-                                >
-                                    {user?.fullName ??
-                                        'User'}
-                                </p>
-
-                                <p
-                                    className="
-                                        mt-0.5
-                                        text-[10px]
-                                        leading-tight
-                                        text-slate-400
-                                    "
-                                >
-                                    {roleLabel}
-                                </p>
-                            </div>
-
-                            {/* Chevron */}
-
-                            <ChevronDown
-                                className={cn(
-                                    `
-                                        hidden
-                                        h-3.5
-                                        w-3.5
-                                        text-slate-400
-                                        transition-transform
-                                        duration-150
-                                        md:block
-                                    `,
-                                    dropdownOpen &&
-                                    'rotate-180'
-                                )}
-                                strokeWidth={1.8}
-                                aria-hidden="true"
-                            />
-                        </button>
-
-                        {/* =================================================
-                            USER DROPDOWN
-                        ================================================= */}
-
-                        {dropdownOpen && (
-                            <div
-                                role="menu"
-                                aria-label="User menu"
-                                className="
-                                    absolute
-                                    right-0
-                                    top-full
-                                    z-50
-                                    mt-2
-                                    w-[260px]
-                                    overflow-hidden
-                                    rounded-2xl
-                                    border
-                                    border-slate-200/80
-                                    bg-white
-                                    p-1.5
-                                    shadow-xl
-                                    shadow-slate-900/10
-                                    animate-fade-in
-                                "
-                            >
-                                {/* Profile header */}
-
-                                <div
-                                    className="
-                                        border-b
-                                        border-slate-100
-                                        px-3
-                                        py-3
-                                    "
-                                >
-                                    <div
-                                        className="
-                                            flex
-                                            items-center
-                                            gap-3
-                                        "
-                                    >
-                                        <div
-                                            className="
-                                                flex
-                                                h-10
-                                                w-10
-                                                shrink-0
-                                                items-center
-                                                justify-center
-                                                rounded-xl
-                                                bg-gradient-to-br
-                                                from-sky-400
-                                                to-sky-600
-                                                text-[11px]
-                                                font-bold
-                                                text-white
-                                            "
-                                        >
-                                            {initials}
-                                        </div>
-
-                                        <div
-                                            className="
-                                                min-w-0
-                                            "
-                                        >
-                                            <p
-                                                className="
-                                                    truncate
-                                                    text-[13px]
-                                                    font-semibold
-                                                    text-slate-800
-                                                "
-                                            >
-                                                {user?.fullName ??
-                                                    'User'}
-                                            </p>
-
-                                            <p
-                                                className="
-                                                    mt-0.5
-                                                    truncate
-                                                    text-[11px]
-                                                    text-slate-400
-                                                "
-                                            >
-                                                {user?.email ??
-                                                    ''}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    {/* Role + status */}
-
-                                    <div
-                                        className="
-                                            mt-3
-                                            flex
-                                            items-center
-                                            gap-2
-                                        "
-                                    >
-                                        <span
-                                            className="
-                                                inline-flex
-                                                items-center
-                                                rounded-full
-                                                bg-sky-50
-                                                px-2.5
-                                                py-1
-                                                text-[10px]
-                                                font-semibold
-                                                text-sky-600
-                                            "
-                                        >
-                                            {roleLabel}
-                                        </span>
-
-                                        <span
-                                            className="
-                                                inline-flex
-                                                items-center
-                                                gap-1
-                                                text-[10px]
-                                                font-medium
-                                                text-emerald-600
-                                            "
-                                        >
-                                            <span
-                                                className="
-                                                    h-1.5
-                                                    w-1.5
-                                                    rounded-full
-                                                    bg-emerald-500
-                                                "
-                                            />
-
-                                            Online
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {/* Menu items */}
-
-                                <div className="pt-1">
-                                    <UserMenuItem
-                                        icon={User}
-                                        label="My Profile"
-                                        onClick={() => {
-                                            navigate(
-                                                ROUTES.SETTINGS
-                                            );
-
-                                            setDropdownOpen(
-                                                false
-                                            );
-                                        }}
-                                    />
-
-                                    <UserMenuItem
-                                        icon={Settings}
-                                        label="Settings"
-                                        onClick={() => {
-                                            navigate(
-                                                ROUTES.SETTINGS
-                                            );
-
-                                            setDropdownOpen(
-                                                false
-                                            );
-                                        }}
-                                    />
-
-                                    <div
-                                        className="
-                                            my-1.5
-                                            border-t
-                                            border-slate-100
-                                        "
-                                    />
-
-                                    {/* Logout */}
-
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={
-                                            handleLogout
-                                        }
-                                        disabled={
-                                            isLoggingOut
-                                        }
-                                        className="
-                                            flex
-                                            w-full
-                                            items-center
-                                            gap-3
-                                            rounded-xl
-                                            px-3
-                                            py-2.5
-                                            text-left
-                                            text-[12px]
-                                            font-medium
-                                            text-red-500
-                                            transition-colors
-                                            hover:bg-red-50
-                                            focus-visible:outline-none
-                                            focus-visible:ring-2
-                                            focus-visible:ring-red-400/40
-                                            disabled:cursor-not-allowed
-                                            disabled:opacity-60
-                                        "
-                                    >
-                                        <LogOut
-                                            className="h-4 w-4"
-                                            strokeWidth={1.8}
-                                            aria-hidden="true"
-                                        />
-
-                                        {isLoggingOut
-                                            ? 'Logging out...'
-                                            : 'Logout'}
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                    <Profile />
                 </div>
             </header>
 
@@ -1377,16 +931,7 @@ export default function TopBar({
                                     aria-hidden="true"
                                 />
 
-                                {/* =================================================
-                                    SEARCH INPUT
-
-                                    Important:
-                                    - tracking-normal
-                                    - whitespace-nowrap
-                                    - text-left
-                                    - no justify-between
-                                    - no extra letter spacing
-                                ================================================= */}
+                                {/* Search input */}
 
                                 <input
                                     ref={
@@ -1456,15 +1001,13 @@ export default function TopBar({
                                     >
                                         <X
                                             className="h-4 w-4"
-                                            strokeWidth={
-                                                1.8
-                                            }
+                                            strokeWidth={1.8}
                                             aria-hidden="true"
                                         />
                                     </button>
                                 )}
 
-                                {/* Close */}
+                                {/* Close search */}
 
                                 <button
                                     type="button"
@@ -1518,7 +1061,7 @@ export default function TopBar({
                             </div>
 
                             <SearchAction
-                                icon={User}
+                                icon={UserIcon}
                                 label="Search patients"
                                 onClick={() =>
                                     handleQuickSearch(
@@ -1612,6 +1155,9 @@ export default function TopBar({
         </>
     );
 }
+
+
+import { User as UserIcon } from 'lucide-react';
 
 // =========================================================
 // NOTIFICATION ITEM
@@ -1710,60 +1256,6 @@ function NotificationItem({
 }
 
 // =========================================================
-// USER MENU ITEM
-// =========================================================
-
-function UserMenuItem({
-                          icon: Icon,
-                          label,
-                          onClick,
-                      }: {
-    icon: ElementType;
-    label: string;
-    onClick: () => void;
-}) {
-    return (
-        <button
-            type="button"
-            role="menuitem"
-            onClick={onClick}
-            className="
-                flex
-                w-full
-                items-center
-                gap-3
-                rounded-xl
-                px-3
-                py-2.5
-                text-left
-                text-[12px]
-                font-medium
-                text-slate-600
-                transition-colors
-                hover:bg-slate-50
-                hover:text-slate-800
-                focus-visible:outline-none
-                focus-visible:ring-2
-                focus-visible:ring-sky-500/30
-            "
-        >
-            <Icon
-                className="
-                    h-4
-                    w-4
-                    shrink-0
-                    text-slate-400
-                "
-                strokeWidth={1.8}
-                aria-hidden="true"
-            />
-
-            <span>{label}</span>
-        </button>
-    );
-}
-
-// =========================================================
 // SEARCH ACTION
 // =========================================================
 
@@ -1801,6 +1293,8 @@ function SearchAction({
                 focus-visible:ring-sky-500/30
             "
         >
+            {/* Icon container */}
+
             <div
                 className="
                     flex

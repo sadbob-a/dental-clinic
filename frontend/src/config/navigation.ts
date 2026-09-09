@@ -100,16 +100,16 @@ export const navigationGroups: NavGroup[] = [
                 icon: ShieldCheck,
                 roles: ['ADMIN'],
             },
+            {
+                label: 'Settings',
+                href: ROUTES.SETTINGS,
+                icon: Settings,
+            },
         ],
     },
 ]
 
 export const bottomNavItems: NavItem[] = [
-    {
-        label: 'Settings',
-        href: ROUTES.SETTINGS,
-        icon: Settings,
-    },
     {
         label: 'Support',
         href: '#',

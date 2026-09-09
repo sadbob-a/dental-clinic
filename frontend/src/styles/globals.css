@@ -143,6 +143,11 @@ select {
 
 button {
   -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
 }
 
 img,
