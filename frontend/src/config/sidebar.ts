@@ -18,7 +18,7 @@ export const navItems: NavItem[] = [
     { label: 'Appointments', icon: Calendar,        path: ROUTES.APPOINTMENTS },
     { label: 'Staff',        icon: UserCog,         path: ROUTES.USERS,
         roles: ['ADMIN'] },
-    { label: 'Treatments',   icon: Stethoscope,     path: ROUTES.TREATMENT },
+    { label: 'Treatments',   icon: Stethoscope,     path: ROUTES.TREATMENTS },
     { label: 'Billing',      icon: CreditCard,      path: ROUTES.BILLING,
         roles: ['ADMIN', 'RECEPTIONIST'] },
     { label: 'Reports',      icon: BarChart3,       path: ROUTES.REPORTS,

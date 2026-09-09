@@ -3,11 +3,14 @@
 @import "tailwindcss";
 
 /* =========================================================
-   THEME
+   DENTAFLOW DESIGN SYSTEM
 ========================================================= */
 
 @theme {
-  /* Primary colors */
+  /* -------------------------------------------------------
+     BRAND
+  ------------------------------------------------------- */
+
   --color-primary: #0EA5E9;
   --color-primary-light: #38BDF8;
   --color-primary-dark: #0284C7;
@@ -23,36 +26,79 @@
   --color-primary-800: #075985;
   --color-primary-900: #0C4A6E;
 
-  /* Semantic colors */
-  --color-success: #10B981;
-  --color-warning: #F59E0B;
-  --color-danger: #EF4444;
+  /* -------------------------------------------------------
+     SEMANTIC COLORS
+  ------------------------------------------------------- */
 
-  /* Application colors */
+  --color-success: #10B981;
+  --color-success-light: #ECFDF5;
+
+  --color-warning: #F59E0B;
+  --color-warning-light: #FFFBEB;
+
+  --color-danger: #EF4444;
+  --color-danger-light: #FEF2F2;
+
+  --color-info: #3B82F6;
+  --color-info-light: #EFF6FF;
+
+  /* -------------------------------------------------------
+     APPLICATION SURFACES
+  ------------------------------------------------------- */
+
   --color-background: #F8FAFC;
+  --color-app-bg: #F8FAFC;
+
   --color-card: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F8FAFC;
+  --color-surface-muted: #F1F5F9;
+
+  /* -------------------------------------------------------
+     BORDERS
+  ------------------------------------------------------- */
+
   --color-border: #E2E8F0;
+  --color-border-default: #E2E8F0;
+  --color-border-subtle: #F1F5F9;
+
+  /* -------------------------------------------------------
+     TEXT
+  ------------------------------------------------------- */
 
   --color-text-primary: #0F172A;
-  --color-text-secondary: #64748B;
+  --color-text-secondary: #475569;
   --color-text-muted: #94A3B8;
 
-  /* Typography */
-  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system,
-  BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* -------------------------------------------------------
+     TYPOGRAPHY
+  ------------------------------------------------------- */
 
-  /* Border radius */
+  --font-sans:
+          "Inter Variable",
+          "Inter",
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+
+  /* -------------------------------------------------------
+     RADII
+  ------------------------------------------------------- */
+
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.875rem;
+  --radius-3xl: 1rem;
   --radius-full: 9999px;
 }
 
 
 /* =========================================================
-   GLOBAL BASE STYLES
+   GLOBAL BASE
 ========================================================= */
 
 *,
@@ -62,6 +108,7 @@
 }
 
 html {
+  min-height: 100%;
   scroll-behavior: smooth;
 }
 
@@ -69,12 +116,22 @@ body {
   min-width: 320px;
   min-height: 100vh;
 
-  font-family: var(--font-sans);
+  margin: 0;
+
   background-color: var(--color-background);
   color: var(--color-text-primary);
 
+  font-family: var(--font-sans);
+
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-width: 0;
+  min-height: 100vh;
 }
 
 button,
@@ -82,6 +139,20 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+img,
+svg {
+  display: block;
+}
+
+::selection {
+  background: rgb(14 165 233 / 0.16);
+  color: #0F172A;
 }
 
 
@@ -95,7 +166,7 @@ select {
 }
 
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -108,37 +179,50 @@ select {
 }
 
 
+/* Firefox */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+
+
 /* =========================================================
-   FOCUS RING UTILITY
+   ACCESSIBILITY
 ========================================================= */
 
 .focus-ring {
   @apply outline-none ring-2 ring-primary/20 ring-offset-2 ring-offset-white;
 }
 
+:focus-visible {
+  outline: none;
+}
+
 
 /* =========================================================
-   INPUT BASE STYLES
+   INPUTS
 ========================================================= */
 
 .input-base {
   @apply
   w-full
-  rounded-xl
+  rounded-[10px]
   border
   border-slate-200
   bg-white
   px-4
-  py-3
+  py-2.5
   text-sm
   text-slate-700
   outline-none
   transition-all
   duration-200
   placeholder:text-slate-400
+  hover:border-slate-300
   focus:border-primary
-  focus:ring-2
-  focus:ring-primary/20
+  focus:ring-4
+  focus:ring-primary/10
   disabled:cursor-not-allowed
   disabled:opacity-60;
 }
@@ -146,8 +230,8 @@ select {
 .input-error {
   @apply
   border-red-400
-  focus:border-red-400
-  focus:ring-red-200;
+  focus:border-red-500
+  focus:ring-red-500/10;
 }
 
 
@@ -158,20 +242,59 @@ select {
 .btn-primary {
   @apply
   inline-flex
+  min-h-10
   items-center
   justify-center
-  rounded-xl
+  gap-2
+  rounded-[10px]
   bg-primary
-  px-6
-  py-3
+  px-4
+  py-2.5
   text-sm
   font-semibold
   text-white
-  shadow-md
-  shadow-primary/30
+  shadow-sm
+  shadow-primary/20
   transition-all
   duration-200
   hover:bg-primary-dark
+  hover:shadow-md
+  active:scale-[0.99]
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-primary
+  focus-visible:ring-offset-2
+  disabled:cursor-not-allowed
+  disabled:opacity-60
+  disabled:hover:shadow-sm;
+}
+
+.btn-secondary {
+  @apply
+  inline-flex
+  min-h-10
+  items-center
+  justify-center
+  gap-2
+  rounded-[10px]
+  border
+  border-slate-200
+  bg-white
+  px-4
+  py-2.5
+  text-sm
+  font-medium
+  text-slate-700
+  shadow-sm
+  transition-all
+  duration-200
+  hover:border-slate-300
+  hover:bg-slate-50
+  active:scale-[0.99]
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-primary
+  focus-visible:ring-offset-2
   disabled:cursor-not-allowed
   disabled:opacity-60;
 }
@@ -179,21 +302,27 @@ select {
 .btn-outline {
   @apply
   inline-flex
+  min-h-10
   items-center
   justify-center
-  rounded-xl
+  gap-2
+  rounded-[10px]
   border
   border-slate-200
   bg-white
-  px-6
-  py-3
+  px-4
+  py-2.5
   text-sm
   font-medium
   text-slate-700
   transition-all
   duration-200
   hover:border-slate-300
-  hover:bg-slate-50;
+  hover:bg-slate-50
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-primary
+  focus-visible:ring-offset-2;
 }
 
 
@@ -205,7 +334,7 @@ select {
   @apply
   rounded-xl
   border
-  border-slate-100
+  border-slate-200/80
   bg-white
   shadow-sm;
 }
@@ -225,7 +354,7 @@ select {
 
 
 /* =========================================================
-   GRADIENT BACKGROUND
+   BRAND BACKGROUND
 ========================================================= */
 
 .bg-gradient-brand {
@@ -238,13 +367,26 @@ select {
 
 
 /* =========================================================
+   APP SHELL
+========================================================= */
+
+.app-shell {
+  background-color: var(--color-app-bg);
+}
+
+.app-surface {
+  background-color: var(--color-surface);
+}
+
+
+/* =========================================================
    ANIMATIONS
 ========================================================= */
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
 
   to {
@@ -254,5 +396,66 @@ select {
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
+  animation: fadeIn 0.2s ease-out forwards;
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-left {
+  animation: slideInLeft 0.2s ease-out forwards;
+}
+
+@keyframes mobileDrawerIn {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-mobile-drawer-in {
+  animation: mobileDrawerIn 0.22s ease-out forwards;
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* =========================================================
+   RESPONSIVE SAFE AREA
+========================================================= */
+
+@supports (padding: max(0px)) {
+  .safe-area-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
 }

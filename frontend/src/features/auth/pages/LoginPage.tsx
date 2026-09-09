@@ -1,32 +1,43 @@
-/* frontend/src/features/auth/pages/LoginPage.tsx */
-
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigate } from 'react-router-dom';
 import {
     Eye,
     EyeOff,
     Mail,
     Lock,
     ArrowRight,
-} from 'lucide-react'
-import { toast } from 'sonner'
+} from 'lucide-react';
+import { toast } from 'sonner';
 
-import { loginSchema, type LoginFormData } from '../validation/loginSchema'
-import { authApi } from '../api/authApi'
-import { tokenService } from '@/services/token.service'
-import { useAuthStore } from '@/store/authStore'
+import { loginSchema, type LoginFormData } from '../validation/loginSchema';
+import { authApi } from '../api/authApi';
+import { tokenService } from '@/services/token.service';
+import { useAuthStore } from '@/store/authStore';
 
-import DentalAnimation from '@/assets/images/dental-animation.svg'
-import DentalWaveBackground from '@/assets/images/dental_wave_background.svg'
+// Import SVGs properly
+import DentalAnimation from '@/assets/images/dental-animation.svg';
+import DentalWaveBackground from '@/assets/images/dental_wave_background.svg';
+
+// Fallback illustration in case SVG fails to load
+const FALLBACK_ILLUSTRATION = (
+    <svg viewBox="0 0 200 200" className="w-full h-auto max-w-[440px]">
+        <circle cx="100" cy="100" r="80" fill="#E0F2FE" />
+        <circle cx="100" cy="100" r="60" fill="#BAE6FD" />
+        <circle cx="100" cy="100" r="40" fill="#7DD3FC" />
+        <path d="M70 100 L130 100 M100 70 L100 130" stroke="#0EA5E9" strokeWidth="8" strokeLinecap="round" />
+    </svg>
+);
 
 export default function LoginPage() {
-    const navigate = useNavigate()
-    const setUser = useAuthStore((s) => s.setUser)
+    const navigate = useNavigate();
+    const setUser = useAuthStore((s) => s.setUser);
 
-    const [showPassword, setShowPassword] = useState(false)
-    const [isLoading, setIsLoading] = useState(false)
+    const [showPassword, setShowPassword] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const rememberedEmail = localStorage.getItem('rememberedEmail') || '';
 
     const {
         register,
@@ -35,18 +46,19 @@ export default function LoginPage() {
     } = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
         defaultValues: {
-            rememberMe: false,
+            email: rememberedEmail,
+            rememberMe: !!rememberedEmail,
         },
-    })
+    });
 
     const onSubmit = async (data: LoginFormData) => {
-        setIsLoading(true)
+        setIsLoading(true);
 
         try {
             const res = await authApi.login({
                 email: data.email,
                 password: data.password,
-            })
+            });
 
             const {
                 accessToken,
@@ -54,28 +66,28 @@ export default function LoginPage() {
                 email,
                 fullName,
                 role,
-            } = res.data
+            } = res.data;
 
-            tokenService.setTokens(accessToken, refreshToken)
+            tokenService.setTokens(accessToken, refreshToken);
+            setUser({ email, fullName, role });
 
-            setUser({
-                email,
-                fullName,
-                role,
-            })
+            if (data.rememberMe) {
+                localStorage.setItem('rememberedEmail', data.email);
+            } else {
+                localStorage.removeItem('rememberedEmail');
+            }
 
-            toast.success(`Welcome back, ${fullName}!`)
-            navigate('/')
+            toast.success(`Welcome back, ${fullName}!`);
+            navigate('/');
         } catch (err: any) {
             const msg =
                 err?.response?.data?.error ||
-                'Invalid email or password'
-
-            toast.error(msg)
+                'Invalid email or password';
+            toast.error(msg);
         } finally {
-            setIsLoading(false)
+            setIsLoading(false);
         }
-    }
+    };
 
     return (
         <main
@@ -99,6 +111,8 @@ export default function LoginPage() {
                 "
                 aria-hidden="true"
             >
+                {/* Fallback background color if image fails */}
+                <div className="absolute inset-0 bg-gradient-to-br from-sky-50 to-white" />
                 <img
                     src={DentalWaveBackground}
                     alt=""
@@ -110,6 +124,7 @@ export default function LoginPage() {
                         object-cover
                         scale-x-[-1]
                     "
+                    onError={(e) => (e.currentTarget.style.display = 'none')}
                 />
             </div>
 
@@ -195,6 +210,16 @@ export default function LoginPage() {
                                 xl:max-w-[530px]
                                 motion-reduce:transform-none
                             "
+                            onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                const parent = e.currentTarget.parentElement;
+                                if (parent) {
+                                    const fallback = document.createElement('div');
+                                    fallback.className = 'w-full max-w-[440px]';
+                                    fallback.innerHTML = FALLBACK_ILLUSTRATION as any;
+                                    parent.appendChild(fallback);
+                                }
+                            }}
                         />
                     </div>
 
@@ -227,7 +252,6 @@ export default function LoginPage() {
                         >
                             Smarter Dental Care,
                         </h2>
-
                         <h2
                             className="
                                 text-[26px]
@@ -240,8 +264,6 @@ export default function LoginPage() {
                         >
                             Better Every Day
                         </h2>
-
-                        {/* SLIDER INDICATORS */}
                         <div
                             className="
                                 mt-4
@@ -252,33 +274,9 @@ export default function LoginPage() {
                             "
                             aria-label="Slide 1 of 3"
                         >
-                            <span
-                                className="
-                                    h-2.5
-                                    w-6
-                                    rounded-full
-                                    bg-sky-500
-                                    shadow-sm
-                                "
-                            />
-
-                            <span
-                                className="
-                                    h-2
-                                    w-2
-                                    rounded-full
-                                    bg-slate-300
-                                "
-                            />
-
-                            <span
-                                className="
-                                    h-2
-                                    w-2
-                                    rounded-full
-                                    bg-slate-300
-                                "
-                            />
+                            <span className="h-2.5 w-6 rounded-full bg-sky-500 shadow-sm" />
+                            <span className="h-2 w-2 rounded-full bg-slate-300" />
+                            <span className="h-2 w-2 rounded-full bg-slate-300" />
                         </div>
                     </div>
                 </section>
@@ -309,9 +307,6 @@ export default function LoginPage() {
                     "
                     aria-label="Login"
                 >
-                    {/* =================================================
-                        LOGIN CONTENT
-                    ================================================= */}
                     <div
                         className="
                             relative
@@ -367,87 +362,39 @@ export default function LoginPage() {
                                 "
                             >
                                 <Lock
-                                    className="
-                                        h-5
-                                        w-5
-                                        text-sky-500
-                                        sm:h-[22px]
-                                        sm:w-[22px]
-                                    "
+                                    className="h-5 w-5 text-sky-500 sm:h-[22px] sm:w-[22px]"
                                     strokeWidth={2}
                                     aria-hidden="true"
                                 />
                             </div>
                         </div>
 
-                        {/* =================================================
-                            HEADING
-                        ================================================= */}
+                        {/* HEADING */}
                         <div className="w-full text-center">
-                            <h1
-                                className="
-                                    text-[28px]
-                                    font-bold
-                                    leading-tight
-                                    tracking-[-0.03em]
-                                    text-slate-900
-                                    sm:text-[32px]
-                                    md:text-[34px]
-                                "
-                            >
+                            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-slate-900 sm:text-[32px] md:text-[34px]">
                                 Welcome back
                             </h1>
-
-                            <p
-                                className="
-                                    mx-auto
-                                    mt-2
-                                    max-w-[340px]
-                                    px-2
-                                    text-[13px]
-                                    leading-6
-                                    text-slate-500
-                                    sm:px-0
-                                    sm:text-[14px]
-                                "
-                            >
+                            <p className="mx-auto mt-2 max-w-[340px] px-2 text-[13px] leading-6 text-slate-500 sm:px-0 sm:text-[14px]">
                                 Sign in to continue to your DentaFlow dashboard.
                             </p>
                         </div>
 
-                        {/* =================================================
-                            FORM
-                        ================================================= */}
+                        {/* FORM */}
                         <form
                             onSubmit={handleSubmit(onSubmit)}
-                            className="
-                                mt-6
-                                w-full
-                                sm:mt-7
-                            "
+                            className="mt-6 w-full sm:mt-7"
                             noValidate
                             aria-label="Sign in form"
                         >
-                            {/* FORM FIELDS */}
                             <div className="space-y-3.5 sm:space-y-4">
-
-                                {/* =========================================
-                                    EMAIL
-                                ========================================= */}
+                                {/* EMAIL */}
                                 <div>
                                     <label
                                         htmlFor="email"
-                                        className="
-                                            mb-2
-                                            block
-                                            text-[13px]
-                                            font-medium
-                                            text-slate-600
-                                        "
+                                        className="mb-2 block text-[13px] font-medium text-slate-600"
                                     >
                                         Email address
                                     </label>
-
                                     <div className="relative">
                                         <input
                                             {...register('email')}
@@ -456,11 +403,10 @@ export default function LoginPage() {
                                             placeholder="Enter your email"
                                             autoComplete="email"
                                             disabled={isLoading}
+                                            autoFocus
                                             aria-invalid={!!errors.email}
                                             aria-describedby={
-                                                errors.email
-                                                    ? 'email-error'
-                                                    : undefined
+                                                errors.email ? 'email-error' : undefined
                                             }
                                             className={`
                                                 peer
@@ -471,8 +417,6 @@ export default function LoginPage() {
                                                 bg-white/90
                                                 pl-11
                                                 pr-4
-                                                text-[14px]
-                                                text-slate-700
                                                 shadow-sm
                                                 outline-none
                                                 transition-all
@@ -480,28 +424,15 @@ export default function LoginPage() {
                                                 placeholder:text-slate-400
                                                 hover:border-slate-300
                                                 hover:shadow
-                                                focus:bg-white
-                                                disabled:cursor-not-allowed
+                                                focus:ring-4
                                                 disabled:opacity-70
                                                 ${
                                                 errors.email
-                                                    ? `
-                                                            border-red-400
-                                                            hover:border-red-400
-                                                            focus:border-red-500
-                                                            focus:ring-4
-                                                            focus:ring-red-500/10
-                                                        `
-                                                    : `
-                                                            border-slate-200
-                                                            focus:border-sky-500
-                                                            focus:ring-4
-                                                            focus:ring-sky-500/10
-                                                        `
+                                                    ? 'border-red-400 hover:border-red-400 focus:border-red-500 focus:ring-red-500/10'
+                                                    : 'border-slate-200 focus:border-sky-500 focus:ring-sky-500/10'
                                             }
                                             `}
                                         />
-
                                         <Mail
                                             className={`
                                                 pointer-events-none
@@ -517,35 +448,19 @@ export default function LoginPage() {
                                                 ${
                                                 errors.email
                                                     ? 'text-red-400'
-                                                    : `
-                                                            text-slate-400
-                                                            peer-focus:scale-105
-                                                            peer-focus:text-sky-500
-                                                        `
+                                                    : 'text-slate-400 peer-focus:text-sky-500 peer-focus:scale-105'
                                             }
                                             `}
                                             strokeWidth={1.8}
                                             aria-hidden="true"
                                         />
                                     </div>
-
-                                    {/* RESERVED ERROR SPACE */}
-                                    <div
-                                        className="
-                                            mt-1.5
-                                            min-h-[18px]
-                                        "
-                                    >
+                                    <div className="mt-1.5 min-h-[18px]">
                                         {errors.email && (
                                             <p
                                                 id="email-error"
                                                 role="alert"
-                                                className="
-                                                    text-[12px]
-                                                    font-medium
-                                                    leading-[18px]
-                                                    text-red-500
-                                                "
+                                                className="text-[12px] font-medium leading-[18px] text-red-500"
                                             >
                                                 {errors.email.message}
                                             </p>
@@ -553,34 +468,21 @@ export default function LoginPage() {
                                     </div>
                                 </div>
 
-                                {/* =========================================
-                                    PASSWORD
-                                ========================================= */}
+                                {/* PASSWORD */}
                                 <div>
-                                    <div
-                                        className="
-                                            mb-2
-                                            flex
-                                            items-center
-                                            justify-between
-                                            gap-3
-                                        "
-                                    >
+                                    <div className="mb-2 flex items-center justify-between gap-3">
                                         <label
                                             htmlFor="password"
-                                            className="
-                                                shrink-0
-                                                text-[13px]
-                                                font-medium
-                                                text-slate-600
-                                            "
+                                            className="shrink-0 text-[13px] font-medium text-slate-600"
                                         >
                                             Password
                                         </label>
-
                                         <button
                                             type="button"
                                             disabled={isLoading}
+                                            onClick={() => {
+                                                toast.info('Forgot password flow coming soon.');
+                                            }}
                                             className="
                                                 shrink-0
                                                 rounded-sm
@@ -595,7 +497,6 @@ export default function LoginPage() {
                                                 focus-visible:ring-2
                                                 focus-visible:ring-sky-500
                                                 focus-visible:ring-offset-2
-                                                disabled:cursor-not-allowed
                                                 disabled:opacity-60
                                                 sm:text-[13px]
                                             "
@@ -603,24 +504,17 @@ export default function LoginPage() {
                                             Forgot password?
                                         </button>
                                     </div>
-
                                     <div className="relative">
                                         <input
                                             {...register('password')}
                                             id="password"
-                                            type={
-                                                showPassword
-                                                    ? 'text'
-                                                    : 'password'
-                                            }
+                                            type={showPassword ? 'text' : 'password'}
                                             placeholder="Enter your password"
                                             autoComplete="current-password"
                                             disabled={isLoading}
                                             aria-invalid={!!errors.password}
                                             aria-describedby={
-                                                errors.password
-                                                    ? 'password-error'
-                                                    : undefined
+                                                errors.password ? 'password-error' : undefined
                                             }
                                             className={`
                                                 peer
@@ -631,8 +525,6 @@ export default function LoginPage() {
                                                 bg-white/90
                                                 pl-11
                                                 pr-12
-                                                text-[14px]
-                                                text-slate-700
                                                 shadow-sm
                                                 outline-none
                                                 transition-all
@@ -640,28 +532,15 @@ export default function LoginPage() {
                                                 placeholder:text-slate-400
                                                 hover:border-slate-300
                                                 hover:shadow
-                                                focus:bg-white
-                                                disabled:cursor-not-allowed
+                                                focus:ring-4
                                                 disabled:opacity-70
                                                 ${
                                                 errors.password
-                                                    ? `
-                                                            border-red-400
-                                                            hover:border-red-400
-                                                            focus:border-red-500
-                                                            focus:ring-4
-                                                            focus:ring-red-500/10
-                                                        `
-                                                    : `
-                                                            border-slate-200
-                                                            focus:border-sky-500
-                                                            focus:ring-4
-                                                            focus:ring-sky-500/10
-                                                        `
+                                                    ? 'border-red-400 hover:border-red-400 focus:border-red-500 focus:ring-red-500/10'
+                                                    : 'border-slate-200 focus:border-sky-500 focus:ring-sky-500/10'
                                             }
                                             `}
                                         />
-
                                         <Lock
                                             className={`
                                                 pointer-events-none
@@ -677,30 +556,17 @@ export default function LoginPage() {
                                                 ${
                                                 errors.password
                                                     ? 'text-red-400'
-                                                    : `
-                                                            text-slate-400
-                                                            peer-focus:scale-105
-                                                            peer-focus:text-sky-500
-                                                        `
+                                                    : 'text-slate-400 peer-focus:text-sky-500 peer-focus:scale-105'
                                             }
                                             `}
                                             strokeWidth={1.8}
                                             aria-hidden="true"
                                         />
-
                                         <button
                                             type="button"
                                             disabled={isLoading}
-                                            onClick={() =>
-                                                setShowPassword(
-                                                    (prev) => !prev
-                                                )
-                                            }
-                                            aria-label={
-                                                showPassword
-                                                    ? 'Hide password'
-                                                    : 'Show password'
-                                            }
+                                            onClick={() => setShowPassword((prev) => !prev)}
+                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
                                             aria-pressed={showPassword}
                                             className="
                                                 absolute
@@ -724,49 +590,22 @@ export default function LoginPage() {
                                                 focus-visible:ring-2
                                                 focus-visible:ring-sky-500
                                                 focus-visible:ring-offset-1
-                                                disabled:cursor-not-allowed
                                                 disabled:opacity-50
                                             "
                                         >
                                             {showPassword ? (
-                                                <EyeOff
-                                                    className="
-                                                        h-[18px]
-                                                        w-[18px]
-                                                    "
-                                                    strokeWidth={1.8}
-                                                    aria-hidden="true"
-                                                />
+                                                <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.8} />
                                             ) : (
-                                                <Eye
-                                                    className="
-                                                        h-[18px]
-                                                        w-[18px]
-                                                    "
-                                                    strokeWidth={1.8}
-                                                    aria-hidden="true"
-                                                />
+                                                <Eye className="h-[18px] w-[18px]" strokeWidth={1.8} />
                                             )}
                                         </button>
                                     </div>
-
-                                    {/* RESERVED ERROR SPACE */}
-                                    <div
-                                        className="
-                                            mt-1.5
-                                            min-h-[18px]
-                                        "
-                                    >
+                                    <div className="mt-1.5 min-h-[18px]">
                                         {errors.password && (
                                             <p
                                                 id="password-error"
                                                 role="alert"
-                                                className="
-                                                    text-[12px]
-                                                    font-medium
-                                                    leading-[18px]
-                                                    text-red-500
-                                                "
+                                                className="text-[12px] font-medium leading-[18px] text-red-500"
                                             >
                                                 {errors.password.message}
                                             </p>
@@ -775,17 +614,8 @@ export default function LoginPage() {
                                 </div>
                             </div>
 
-                            {/* =============================================
-                                REMEMBER ME
-                            ============================================= */}
-                            <div
-                                className="
-                                    mt-4
-                                    flex
-                                    items-center
-                                    gap-2.5
-                                "
-                            >
+                            {/* REMEMBER ME */}
+                            <div className="mt-4 flex items-center gap-2.5">
                                 <input
                                     {...register('rememberMe')}
                                     id="rememberMe"
@@ -795,7 +625,6 @@ export default function LoginPage() {
                                         h-[17px]
                                         w-[17px]
                                         shrink-0
-                                        cursor-pointer
                                         rounded-[5px]
                                         border-slate-300
                                         text-sky-500
@@ -804,15 +633,12 @@ export default function LoginPage() {
                                         focus:ring-2
                                         focus:ring-sky-500/20
                                         focus:ring-offset-1
-                                        disabled:cursor-not-allowed
                                         disabled:opacity-60
                                     "
                                 />
-
                                 <label
                                     htmlFor="rememberMe"
                                     className="
-                                        cursor-pointer
                                         select-none
                                         text-[12px]
                                         text-slate-500
@@ -826,9 +652,7 @@ export default function LoginPage() {
                                 </label>
                             </div>
 
-                            {/* =============================================
-                                SIGN IN BUTTON
-                            ============================================= */}
+                            {/* SIGN IN BUTTON */}
                             <button
                                 type="submit"
                                 disabled={isLoading}
@@ -865,7 +689,6 @@ export default function LoginPage() {
                                     focus-visible:ring-2
                                     focus-visible:ring-sky-500
                                     focus-visible:ring-offset-2
-                                    disabled:cursor-not-allowed
                                     disabled:transform-none
                                     disabled:opacity-70
                                     disabled:hover:shadow-md
@@ -876,122 +699,38 @@ export default function LoginPage() {
                             >
                                 {isLoading ? (
                                     <>
-                                        <span
-                                            className="
-                                                h-5
-                                                w-5
-                                                animate-spin
-                                                rounded-full
-                                                border-2
-                                                border-white/30
-                                                border-t-white
-                                                motion-reduce:animate-none
-                                            "
-                                            aria-hidden="true"
-                                        />
-
+                                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none" />
                                         <span>Signing in...</span>
                                     </>
                                 ) : (
                                     <>
                                         <span>Sign in</span>
-
-                                        <span
-                                            className="
-                                                ml-1
-                                                flex
-                                                h-8
-                                                w-8
-                                                items-center
-                                                justify-center
-                                                rounded-full
-                                                bg-white/15
-                                                transition-all
-                                                duration-200
-                                                group-hover:translate-x-0.5
-                                                group-hover:bg-white/20
-                                                motion-reduce:transform-none
-                                            "
-                                        >
-                                            <ArrowRight
-                                                className="
-                                                    h-[17px]
-                                                    w-[17px]
-                                                "
-                                                strokeWidth={2}
-                                                aria-hidden="true"
-                                            />
+                                        <span className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-white/15 transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-white/20 motion-reduce:transform-none">
+                                            <ArrowRight className="h-[17px] w-[17px]" strokeWidth={2} />
                                         </span>
                                     </>
                                 )}
                             </button>
 
-                            {/* SCREEN READER LOGIN STATUS */}
-                            <div
-                                className="sr-only"
-                                aria-live="polite"
-                                aria-atomic="true"
-                            >
-                                {isLoading
-                                    ? 'Signing in, please wait.'
-                                    : ''}
+                            <div className="sr-only" aria-live="polite" aria-atomic="true">
+                                {isLoading ? 'Signing in, please wait.' : ''}
                             </div>
                         </form>
 
-                        {/* =================================================
-                            HELP FOOTER
-                        ================================================= */}
-                        <div
-                            className="
-                                mt-6
-                                w-full
-                                border-t
-                                border-slate-200/70
-                                pt-4
-                                text-center
-                                sm:mt-7
-                                sm:pt-5
-                            "
-                        >
-                            <p
-                                className="
-                                    text-[12px]
-                                    text-slate-400
-                                "
-                            >
-                                Need help signing in?
-                            </p>
-
-                            <p
-                                className="
-                                    mt-1.5
-                                    text-[12px]
-                                    font-medium
-                                    text-slate-500
-                                    sm:text-[13px]
-                                "
-                            >
+                        {/* HELP FOOTER */}
+                        <div className="mt-6 w-full border-t border-slate-200/70 pt-4 text-center sm:mt-7 sm:pt-5">
+                            <p className="text-[12px] text-slate-400">Need help signing in?</p>
+                            <p className="mt-1.5 text-[12px] font-medium text-slate-500 sm:text-[13px]">
                                 Contact your clinic administrator.
                             </p>
                         </div>
 
-                        {/* COPYRIGHT */}
-                        <p
-                            className="
-                                mt-4
-                                pb-1
-                                text-[11px]
-                                tracking-[0.01em]
-                                text-slate-300
-                                sm:mt-5
-                                sm:text-[12px]
-                            "
-                        >
-                            © 2026 DentaFlow
+                        <p className="mt-4 pb-1 text-[11px] tracking-[0.01em] text-slate-300 sm:mt-5 sm:text-[12px]">
+                            &copy; 2026 DentaFlow
                         </p>
                     </div>
                 </section>
             </div>
         </main>
-    )
+    );
 }
