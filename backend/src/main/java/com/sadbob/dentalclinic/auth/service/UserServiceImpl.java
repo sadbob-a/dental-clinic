@@ -121,6 +121,9 @@ public class UserServiceImpl implements UserService {
 
         user.setActive(isActive);
         User updated = userRepository.save(user);
+        if (!isActive) {
+            refreshTokenService.revokeAllUserTokens(updated.getId());
+        }
 
         log.info("Staff account {} {}: id={}",
                 isActive ? "activated" : "deactivated",
