@@ -213,6 +213,7 @@ Key variables:
 | Variable | Required | Description |
 |---|---|---|
 | JWT_SECRET |  Yes | Min 64 chars, random |
+| ADMIN_INITIAL_PASSWORD |  For unlock | Strong initial admin password |
 | DB_PASSWORD |  Yes | Postgres password |
 | MAIL_USERNAME | For email | Mailtrap/SMTP username |
 | MAIL_PASSWORD | For email | Mailtrap/SMTP password |
@@ -231,11 +232,12 @@ Key variables:
 
 ## Default Admin Account
 
-Created automatically on first run:
+The default account is **locked** after migration V9:
 - **Email:** admin@dentalclinic.com
-- **Password:** Set via `V3__fix_admin_password.sql` migration
-
-Change the admin password immediately after first login.
+- Set `ADMIN_INITIAL_PASSWORD` to a strong password before startup to unlock the account.
+- The password must contain at least 8 characters, including uppercase, lowercase, digit, and special character.
+- If the variable is missing or weak, startup leaves the account locked.
+- The initial password is never logged. Change it again immediately after first login.
 
 ---
 
@@ -253,7 +255,7 @@ Managed by Flyway. Migrations run automatically on startup.
 | V6 | Treatment records table |
 | V7 | Billing tables |
 | V8 | Refresh tokens table |
-| V9 | Audit logs table |
+| V9 | Lock the default admin password |
 
 ---
 

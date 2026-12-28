@@ -38,7 +38,7 @@ spring:
 
 application:
   jwt:
-    secret: ${JWT_SECRET:3f8b2c9d4e1a7f6b0c5d2e8a4b9f3c7d1e6a2b5f8c0d4e7a1b3c6d9e2f5a8b1}
+    secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:900000}
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
 
