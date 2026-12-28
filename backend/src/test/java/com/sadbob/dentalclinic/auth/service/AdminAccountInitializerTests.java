@@ -18,6 +18,7 @@ class AdminAccountInitializerTests {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final ApplicationArguments arguments = mock(ApplicationArguments.class);
 
     @Test
@@ -26,7 +27,7 @@ class AdminAccountInitializerTests {
         when(userRepository.findByEmail("admin@dentalclinic.com"))
                 .thenReturn(Optional.of(admin));
 
-        new AdminAccountInitializer(userRepository, passwordEncoder, "")
+        new AdminAccountInitializer(userRepository, passwordEncoder, refreshTokenService, "")
                 .run(arguments);
 
         assertThat(admin.isActive()).isFalse();
@@ -40,7 +41,7 @@ class AdminAccountInitializerTests {
         when(userRepository.findByEmail("admin@dentalclinic.com"))
                 .thenReturn(Optional.of(admin));
 
-        new AdminAccountInitializer(userRepository, passwordEncoder, "weak")
+        new AdminAccountInitializer(userRepository, passwordEncoder, refreshTokenService, "weak")
                 .run(arguments);
 
         assertThat(admin.isActive()).isFalse();
@@ -58,16 +59,19 @@ class AdminAccountInitializerTests {
         new AdminAccountInitializer(
                 userRepository,
                 passwordEncoder,
+                refreshTokenService,
                 "StrongAdmin@123"
         ).run(arguments);
 
         assertThat(admin.getPassword()).isEqualTo("encoded-password");
         assertThat(admin.isActive()).isTrue();
         verify(userRepository).save(admin);
+        verify(refreshTokenService).revokeAllUserTokens(admin.getId());
     }
 
     private User lockedAdmin() {
         return User.builder()
+                .id(1L)
                 .email("admin@dentalclinic.com")
                 .password(AdminAccountInitializer.LOCKED_PASSWORD_MARKER)
                 .fullName("System Admin")

@@ -59,6 +59,10 @@ public class AuthServiceImpl implements AuthService {
                 .validateRefreshToken(request.refreshToken());
 
         User user = refreshToken.getUser();
+        if (!user.isActive()) {
+            refreshTokenService.revokeAllUserTokens(user.getId());
+            throw new IllegalStateException("User account is inactive");
+        }
 
         // Rotate — revoke old, issue new
         refreshTokenService.revokeRefreshToken(request.refreshToken());

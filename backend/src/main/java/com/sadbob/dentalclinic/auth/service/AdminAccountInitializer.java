@@ -20,15 +20,18 @@ public class AdminAccountInitializer implements ApplicationRunner {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
     private final String initialPassword;
 
     public AdminAccountInitializer(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
+            RefreshTokenService refreshTokenService,
             @Value("${ADMIN_INITIAL_PASSWORD:}") String initialPassword
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.refreshTokenService = refreshTokenService;
         this.initialPassword = initialPassword;
     }
 
@@ -62,6 +65,7 @@ public class AdminAccountInitializer implements ApplicationRunner {
         account.setPassword(passwordEncoder.encode(initialPassword));
         account.setActive(true);
         userRepository.save(account);
+        refreshTokenService.revokeAllUserTokens(account.getId());
         log.info("Initial admin password configured securely.");
     }
 
