@@ -1,0 +1,4 @@
+# TEST ONLY: never use this secret outside src/test.
+application:
+  jwt:
+    secret: test-only-jwt-secret-that-is-at-least-64-characters-long-1234567890abcdef
